@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive,nosnippet"><meta name="referrer" content="no-referrer"><title>Libro</title><link rel="icon" href="data:,">
+<style>:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#a8bcc4;color:#12212b;font:17px/1.5 system-ui,sans-serif;padding:20px}
+form{background:#eef1ee;border-top:5px solid #12212b;border-radius:3px;padding:28px;width:min(440px,100%)}h1{font:500 38px/1.05 Didot,"Bodoni 72",Georgia,serif;margin:0 0 6px}p{margin:0 0 16px}label{display:block;font-weight:600;margin-bottom:6px}
+input{width:100%;font:inherit;font-size:19px;padding:12px 14px;border:1.5px solid #12212b;border-radius:3px;background:#fff;color:inherit}button{font:inherit;font-weight:600;width:100%;margin-top:14px;padding:13px;border:0;border-radius:3px;background:#12212b;color:#eef1ee;cursor:pointer}button:disabled{opacity:.6}
+:focus-visible{outline:3px solid #0f4260;outline-offset:2px}#esito{margin:14px 0 0;min-height:1.5em}</style></head>
+<body><form onsubmit="return false"><h1>Libro</h1><p>Si apre con la password. Basta scriverla una volta: questo dispositivo la ricorda.</p><label for="p">Password</label><input id="p" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required><button>Apri</button><p id="esito" role="status"></p></form>
+<script type="module">
+const f=document.querySelector('form'),e=document.querySelector('#esito'),b=document.querySelector('button'),leggiC=fetch('chiave.json',{cache:'no-store'}).then(r=>r.json()),dec=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const db=()=>new Promise((s,n)=>{const r=indexedDB.open('libro',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>s(r.result);r.onerror=()=>n(r.error)});
+const prova=async k=>{const C=await leggiC;return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:dec(C.iv)},k,dec(C.prova)))==='aperto'};
+const entra=async()=>{await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller)await new Promise(r=>{navigator.serviceWorker.addEventListener('controllerchange',r,{once:true});setTimeout(r,3000)});location.replace('app/'+location.hash)};
+f.onsubmit=async v=>{v.preventDefault();b.disabled=true;e.textContent='Apro…';try{
+  const t=document.querySelector('#p').value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join('-');
+  const C=await leggiC,base=await crypto.subtle.importKey('raw',new TextEncoder().encode(t),'PBKDF2',false,['deriveKey']),k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:dec(C.sale),iterations:C.giri},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  let ok=false;try{ok=await prova(k)}catch{}if(!ok){e.textContent='Password sbagliata. Controlla le parole e l’ordine.';b.disabled=false;return}
+  const d=await db();await new Promise((s,n)=>{const x=d.transaction('k','readwrite');x.objectStore('k').put(k,'k');x.oncomplete=s;x.onerror=n});await entra()}catch(x){e.textContent='Non si apre in questo browser. Usa Safari o Chrome, non in navigazione privata.';b.disabled=false}};
+if(!('serviceWorker'in navigator)||!crypto.subtle){e.textContent='Questo browser non può aprirlo. Usa Safari o Chrome, non in navigazione privata.';b.disabled=true}
+else try{const d=await db(),k=await new Promise(s=>{const r=d.transaction('k').objectStore('k').get('k');r.onsuccess=()=>s(r.result)});if(k&&await prova(k))await entra()}catch{}
+</script></body></html>
